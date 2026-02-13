@@ -1,85 +1,193 @@
 ---
 name: excalidraw-pro
-description: [TODO: Complete and informative explanation of what the skill does and when to use it. Include WHEN to use this skill - specific scenarios, file types, or tasks that trigger it.]
+description: >
+  Create, validate, and convert Excalidraw diagrams to PNG. Use when the user asks to
+  create diagrams, flowcharts, architecture diagrams, sequence diagrams, ERDs, mind maps,
+  wireframes, or any visual drawings in Excalidraw format. Generates .excalidraw JSON,
+  validates with excalidraw2png, auto-fixes errors, and converts to PNG. Supports:
+  (1) Creating new diagrams from descriptions, (2) Editing existing .excalidraw files,
+  (3) Validating .excalidraw format, (4) Converting .excalidraw to PNG images.
 ---
 
 # Excalidraw Pro
 
-## Overview
+Create, validate, and render Excalidraw diagrams to PNG — all in one workflow.
 
-[TODO: 1-2 sentences explaining what this skill enables]
+## Workflow
 
-## Structuring This Skill
+Default behavior when user asks to create a diagram:
 
-[TODO: Choose the structure that best fits this skill's purpose. Common patterns:
+1. **Generate** — Write `.excalidraw` JSON to file
+2. **Validate** — Run `npx excalidraw2png validate <file> --json`
+3. **Auto-fix** — If errors exist, read `errors[].fix` field, correct JSON, re-validate (max 3 rounds)
+4. **Convert** — Run `npx excalidraw2png convert <file> -o <file>.png --scale 2`
+5. **Output** — Keep both `.excalidraw` and `.png` files
 
-**1. Workflow-Based** (best for sequential processes)
-- Works well when there are clear step-by-step procedures
-- Example: DOCX skill with "Workflow Decision Tree" → "Reading" → "Creating" → "Editing"
-- Structure: ## Overview → ## Workflow Decision Tree → ## Step 1 → ## Step 2...
+If user explicitly says "only excalidraw file" or "don't convert", skip steps 2-4.
 
-**2. Task-Based** (best for tool collections)
-- Works well when the skill offers different operations/capabilities
-- Example: PDF skill with "Quick Start" → "Merge PDFs" → "Split PDFs" → "Extract Text"
-- Structure: ## Overview → ## Quick Start → ## Task Category 1 → ## Task Category 2...
+### Validate Command
 
-**3. Reference/Guidelines** (best for standards or specifications)
-- Works well for brand guidelines, coding standards, or requirements
-- Example: Brand styling with "Brand Guidelines" → "Colors" → "Typography" → "Features"
-- Structure: ## Overview → ## Guidelines → ## Specifications → ## Usage...
+```bash
+npx excalidraw2png validate diagram.excalidraw --json
+```
 
-**4. Capabilities-Based** (best for integrated systems)
-- Works well when the skill provides multiple interrelated features
-- Example: Product Management with "Core Capabilities" → numbered capability list
-- Structure: ## Overview → ## Core Capabilities → ### 1. Feature → ### 2. Feature...
+Returns JSON with `errors[]` and `warnings[]`. Each error has:
+- `path`: JSONPath (e.g. `$.elements[3].strokeStyle`)
+- `got`: current value
+- `expected`: valid values
+- `fix`: human-readable fix instruction
 
-Patterns can be mixed and matched as needed. Most skills combine patterns (e.g., start with task-based, add workflow for complex operations).
+Exit code: 0 = valid, 1 = has errors.
 
-Delete this entire "Structuring This Skill" section when done - it's just guidance.]
+### Convert Command
 
-## [TODO: Replace with the first main section based on chosen structure]
+```bash
+npx excalidraw2png convert diagram.excalidraw -o output.png --scale 2
+```
 
-[TODO: Add content here. See examples in existing skills:
-- Code samples for technical skills
-- Decision trees for complex workflows
-- Concrete examples with realistic user requests
-- References to scripts/templates/references as needed]
+Options: `--scale <n>` (default 1), `--no-background`, `--dark-mode`, `--padding <n>` (default 10).
 
-## Resources
+L1 errors (structural) block conversion. L2 errors (element-level) warn but proceed.
 
-This skill includes example resource directories that demonstrate how to organize different types of bundled resources:
+## File Format
 
-### scripts/
-Executable code (Python/Bash/etc.) that can be run directly to perform specific operations.
+```json
+{
+  "type": "excalidraw",
+  "version": 2,
+  "source": "https://excalidraw.com",
+  "elements": [],
+  "appState": { "viewBackgroundColor": "#ffffff", "gridSize": null },
+  "files": {}
+}
+```
 
-**Examples from other skills:**
-- PDF skill: `fill_fillable_fields.py`, `extract_form_field_info.py` - utilities for PDF manipulation
-- DOCX skill: `document.py`, `utilities.py` - Python modules for document processing
+## Element Types
 
-**Appropriate for:** Python scripts, shell scripts, or any executable code that performs automation, data processing, or specific operations.
+| Type | Use For | Key Extra Properties |
+|------|---------|---------------------|
+| `rectangle` | Boxes, containers | `roundness: { "type": 3 }` for rounded |
+| `ellipse` | Circles, ovals | width = height for circle |
+| `diamond` | Decision points | — |
+| `text` | Labels | `fontSize`, `fontFamily`, `textAlign`, `containerId` |
+| `arrow` | Connections with direction | `points`, `startBinding`, `endBinding`, arrowheads |
+| `line` | Connectors without heads | `points` (same as arrow) |
 
-**Note:** Scripts may be executed without loading into context, but can still be read by Claude for patching or environment adjustments.
+### Common Properties (all elements)
 
-### references/
-Documentation and reference material intended to be loaded into context to inform Claude's process and thinking.
+```json
+{
+  "id": "unique-id",
+  "type": "rectangle",
+  "x": 0, "y": 0, "width": 100, "height": 100,
+  "angle": 0,
+  "strokeColor": "#1e1e1e",
+  "backgroundColor": "transparent",
+  "fillStyle": "solid",
+  "strokeWidth": 2,
+  "strokeStyle": "solid",
+  "roughness": 1,
+  "opacity": 100,
+  "seed": 12345,
+  "version": 1,
+  "versionNonce": 12345,
+  "isDeleted": false,
+  "groupIds": [],
+  "boundElements": null,
+  "link": null,
+  "locked": false
+}
+```
 
-**Examples from other skills:**
-- Product management: `communication.md`, `context_building.md` - detailed workflow guides
-- BigQuery: API reference documentation and query examples
-- Finance: Schema documentation, company policies
+### Text Element
 
-**Appropriate for:** In-depth documentation, API references, database schemas, comprehensive guides, or any detailed information that Claude should reference while working.
+Additional properties: `text`, `fontSize`, `fontFamily` (1=Virgil, 2=Helvetica, 3=Cascadia), `textAlign` ("left"/"center"/"right"), `verticalAlign` ("top"/"middle"), `containerId` (ID of parent shape or null), `originalText` (same as text), `autoResize: true`, `lineHeight: 1.25`.
 
-### assets/
-Files not intended to be loaded into context, but rather used within the output Claude produces.
+### Arrow/Line Element
 
-**Examples from other skills:**
-- Brand styling: PowerPoint template files (.pptx), logo files
-- Frontend builder: HTML/React boilerplate project directories
-- Typography: Font files (.ttf, .woff2)
+Additional properties: `points` (array of [x,y] relative to element origin, first point always [0,0]), `startArrowhead`/`endArrowhead` (null, "arrow", "bar", "dot", "triangle"), `startBinding`/`endBinding` (`{ "elementId": "id", "focus": 0, "gap": 5 }` or null).
 
-**Appropriate for:** Templates, boilerplate code, document templates, images, icons, fonts, or any files meant to be copied or used in the final output.
+### Connecting Elements
 
----
+To bind an arrow to shapes:
+1. Set arrow's `startBinding`/`endBinding` with target `elementId`
+2. Add `{ "id": "arrow-id", "type": "arrow" }` to target shape's `boundElements` array
 
-**Any unneeded directories can be deleted.** Not every skill requires all three types of resources.
+To put text inside a shape:
+1. Set text's `containerId` to shape's ID
+2. Add `{ "id": "text-id", "type": "text" }` to shape's `boundElements` array
+
+## Style Reference
+
+### Colors
+
+| Semantic | Background | Stroke |
+|----------|-----------|--------|
+| Blue (info) | `#a5d8ff` | `#1971c2` |
+| Green (success) | `#b2f2bb` | `#2f9e44` |
+| Yellow (warning) | `#ffec99` | `#f08c00` |
+| Red (error) | `#ffc9c9` | `#e03131` |
+| Purple (external) | `#d0bfff` | `#9c36b5` |
+| Gray (neutral) | `#e9ecef` | `#868e96` |
+| Cyan | `#99e9f2` | `#1098ad` |
+
+### Enums
+
+| Property | Values |
+|----------|--------|
+| `fillStyle` | `"solid"`, `"hachure"`, `"cross-hatch"` |
+| `strokeStyle` | `"solid"`, `"dashed"`, `"dotted"` |
+| `strokeWidth` | `1` (thin), `2` (medium), `4` (bold) |
+| `roughness` | `0` (precise), `1` (default), `2` (sketchy) |
+| `fontFamily` | `1` (Virgil/hand), `2` (Helvetica), `3` (Cascadia/code) |
+
+### Font Sizes
+
+Title: 28-36, Header: 24, Label: 20, Description: 16, Annotation: 14.
+
+### Layout
+
+- Space elements on 50px grid
+- 100px between major elements, 50px between related items
+- Use `roughness: 0` + `fontFamily: 2` for formal/technical diagrams
+- Use `roughness: 1` + `fontFamily: 1` for casual/hand-drawn look
+
+### Arrow Conventions
+
+- Solid arrow = primary flow / action
+- Dashed arrow = response / async / return
+- Dotted arrow = optional / reference
+
+## Diagram Patterns
+
+### Flowchart
+- Start/End: ellipse (green `#b2f2bb`)
+- Process: rectangle (blue `#a5d8ff`)
+- Decision: diamond (yellow `#ffec99`)
+- Flow: top-to-bottom, label Yes/No on decision arrows
+
+### Architecture
+- Group by tier with colors: frontend (blue), backend (green), data (purple)
+- Label arrows with protocols (HTTP, gRPC, SQL)
+- Use `groupIds` for related components
+
+### Sequence Diagram
+- Participants: rectangles at top
+- Lifelines: vertical dashed lines (`type: "line"`, `strokeStyle: "dashed"`, `roughness: 0`)
+- Messages: horizontal arrows, numbered
+- Responses: dashed arrows pointing back
+- Spacing: 200px between participants, 50-80px between messages
+
+### Mind Map
+- Center node largest (28-36px font, 180x100)
+- Branches get smaller outward
+- Each branch a different color
+
+### ERD
+- Entities: rectangles with key fields as text
+- Relationships: lines with cardinality labels (1:N, M:N)
+
+## References
+
+- **[element-reference.md](references/element-reference.md)** — Complete property reference for all element types, binding mechanisms, groups
+- **[examples.md](references/examples.md)** — Full working JSON examples: flowchart, architecture diagram, sequence diagram
